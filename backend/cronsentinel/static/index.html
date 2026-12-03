@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CronSentinel — cron collisions, overlaps & DST traps</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234338ca'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='white' stroke-width='2.5'/%3E%3Cpath d='M16 10v6l4 3' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --indigo:#4338ca; --indigo2:#6366f1; --rose:#e11d48; --amber:#d97706; --green:#059669; --f:"Inter","Segoe UI",system-ui,sans-serif; --mono:"JetBrains Mono",Consolas,monospace; }
+* { box-sizing:border-box; } html,body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 var(--f); }
+header { background:var(--card); border-bottom:1px solid var(--line); }
+.bar { max-width:1320px; margin:0 auto; padding:14px 28px; display:flex; align-items:center; gap:12px; }
+.brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:19px; letter-spacing:-.02em; }
+.brand span { color:var(--indigo); }
+.bar a { margin-left:auto; color:var(--indigo); font-weight:600; text-decoration:none; font-size:14px; }
+main { max-width:1320px; margin:0 auto; padding:30px 28px 60px; }
+.hero { display:grid; grid-template-columns:1.1fr .9fr; gap:28px; align-items:center; margin-bottom:26px; }
+.hero h1 { font-size:clamp(28px,3.4vw,44px); line-height:1.08; letter-spacing:-.035em; margin:0 0 12px; }
+.hero h1 em { font-style:normal; background:linear-gradient(90deg,var(--indigo),#db2777); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.hero p { color:#374151; margin:0; max-width:620px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+.chip { font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; background:#eef2ff; color:var(--indigo); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; box-shadow:0 1px 2px rgba(17,24,39,.04),0 12px 32px -24px rgba(17,24,39,.25); }
+.card h2 { font-size:15px; margin:0 0 4px; letter-spacing:-.01em; } .sub { color:var(--muted); font-size:13px; margin:0 0 14px; }
+.tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+button { font:600 13px var(--f); border-radius:10px; padding:8px 14px; border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; }
+button:hover { border-color:var(--indigo2); } button.on { background:#eef2ff; border-color:var(--indigo2); color:var(--indigo); }
+button.primary { background:var(--indigo); color:#fff; border-color:var(--indigo); } button.primary:hover { background:#3730a3; }
+button:focus-visible, textarea:focus-visible { outline:3px solid #c7d2fe; outline-offset:1px; }
+textarea { width:100%; min-height:250px; font:12.5px/1.55 var(--mono); border:1px solid var(--line); border-radius:12px; padding:12px; background:#fbfbfe; color:var(--ink); resize:vertical; }
+.row { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; } .err { color:var(--rose); font-weight:600; font-size:13px; }
+.grid { display:grid; gap:18px; margin-top:18px; } .g4 { grid-template-columns:repeat(4,minmax(0,1fr)); } .g2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.stat .k { font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+.stat .v { font-size:30px; font-weight:800; letter-spacing:-.03em; } .stat .v small { font-size:15px; color:var(--muted); font-weight:600; }
+.stat .v .to { color:var(--green); } .stat .h { font-size:12.5px; color:var(--muted); }
+.heat { display:grid; grid-template-columns:38px repeat(24,minmax(0,1fr)); gap:3px; font-size:10.5px; color:var(--muted); }
+.heat .c { aspect-ratio:1/1; border-radius:4px; display:grid; place-items:center; font-weight:700; font-size:9.5px; color:rgba(255,255,255,.9); }
+.heat .d { display:flex; align-items:center; font-weight:600; }
+.scale { display:flex; gap:6px; align-items:center; font-size:11.5px; color:var(--muted); margin-top:8px; } .scale i { width:16px; height:10px; border-radius:3px; display:inline-block; }
+.chart { width:100%; height:auto; display:block; } .chart .grid { stroke:#eef0f4; } .chart .tick { fill:#9ca3af; font:10px var(--f); }
+.legend { display:flex; gap:14px; font-size:12px; color:var(--muted); } .legend i { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
+.f { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; padding:11px 0; border-bottom:1px solid var(--line); } .f:last-child { border:0; }
+.badge { font:700 10.5px var(--f); padding:3px 8px; border-radius:6px; letter-spacing:.04em; align-self:start; }
+.badge.high { background:#ffe4e6; color:var(--rose); } .badge.medium { background:#fef3c7; color:var(--amber); }
+.f b { font-size:13.5px; } .f p { grid-column:2; margin:0; font-size:13px; color:#374151; }
+table { width:100%; border-collapse:collapse; font-size:13px; } th { text-align:left; font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; padding:8px 10px; border-bottom:1px solid var(--line); }
+td { padding:9px 10px; border-bottom:1px solid #f1f2f6; } code { font:12px var(--mono); background:#f3f4f6; padding:2px 6px; border-radius:6px; }
+td code.new { background:#dcfce7; color:#065f46; } .arrow { color:var(--muted); }
+.empty { color:var(--muted); font-size:13px; padding:12px 0; }
+footer { text-align:center; color:var(--muted); font-size:12.5px; padding:20px; }
+@media (max-width:960px) { .hero, .g2 { grid-template-columns:1fr; } .g4 { grid-template-columns:repeat(2,minmax(0,1fr)); } main { padding:20px 14px 40px; } .bar { padding:12px 14px; } .table-wrap { overflow-x:auto; } }
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4338ca"/><circle cx="16" cy="16" r="9" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M16 10v6l4 3" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>Cron<span>Sentinel</span></div><a href="/docs" target="_blank" rel="noreferrer">API docs →</a></div></header>
+<main>
+  <section class="hero">
+    <div>
+      <h1>Every job at midnight is <em>a load spike waiting to happen.</em></h1>
+      <p>CronSentinel expands your crontab or Kubernetes CronJobs over a full week, finds <b>thundering-herd minutes</b>, <b>overlapping runs</b>,
+      <b>daylight-saving traps</b> and schedules that <b>never fire</b> — then re-times flexible jobs to flatten the peak.</p>
+      <div class="chips"><span class="chip">crontab + CRON_TZ</span><span class="chip">Kubernetes CronJob YAML</span><span class="chip">DST via zoneinfo</span><span class="chip">greedy re-timing</span></div>
+    </div>
+    <div class="card">
+      <h2>Your schedule</h2><p class="sub">Paste a crontab or CronJob YAML. Comments like <code># name=backup duration=40m pin</code> add context.</p>
+      <div class="tabs" id="tabs"></div>
+      <textarea id="src" spellcheck="false" aria-label="Crontab or CronJob YAML"></textarea>
+      <div class="row"><button class="primary" id="go">Analyse week</button><span id="msg" class="err" role="alert"></span></div>
+    </div>
+  </section>
+  <div id="out"></div>
+</main>
+<footer>CronSentinel · cron expansion · zoneinfo DST transitions · greedy load flattening · Python + FastAPI</footer>
+<script>
+/* Tiny dependency-free SVG charts shared by the dashboards. */
+const Charts = (() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; };
+  const nice = (v) => { if (!isFinite(v) || v === 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(Math.abs(v)))); const f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+  const fmt = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "M" : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + "k" : Math.abs(v) >= 10 ? v.toFixed(0) : +v.toFixed(2) + "";
+  function frame(host, { width = 640, height = 220, pad = { l: 44, r: 12, t: 12, b: 26 } } = {}) {
+    host.innerHTML = "";
+    const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, class: "chart", role: "img" }, host);
+    return { svg, width, height, pad, iw: width - pad.l - pad.r, ih: height - pad.t - pad.b };
+  }
+  function axes(f, yMin, yMax, labels, opts = {}) {
+    const g = el("g", { class: "axes" }, f.svg);
+    for (let i = 0; i <= 4; i++) {
+      const v = yMin + ((yMax - yMin) * i) / 4, y = f.pad.t + f.ih - (f.ih * i) / 4;
+      el("line", { x1: f.pad.l, x2: f.pad.l + f.iw, y1: y, y2: y, class: "grid" }, g);
+      el("text", { x: f.pad.l - 6, y: y + 4, "text-anchor": "end", class: "tick" }, g).textContent = (opts.yFmt || fmt)(v);
+    }
+    const n = labels.length, step = Math.max(1, Math.ceil(n / (opts.xTicks || 6)));
+    labels.forEach((l, i) => { if (i % step) return; const x = f.pad.l + (n <= 1 ? 0 : (f.iw * i) / (n - 1)); el("text", { x, y: f.height - 6, "text-anchor": "middle", class: "tick" }, g).textContent = l; });
+  }
+  /** series: [{name, values, color, area?, dash?}] ; marks: [{index, color, label}] ; bands: [{from,to,color}] */
+  function line(host, { labels, series, yMin, yMax, marks = [], bands = [], thresholds = [], ...opts }) {
+    const f = frame(host, opts);
+    const all = series.flatMap((s) => s.values.filter((v) => v != null && isFinite(v))).concat(thresholds.map((t) => t.value));
+    let lo = yMin ?? Math.min(0, ...all), hi = yMax ?? nice(Math.max(...all, 1) * 1.08);
+    if (hi <= lo) hi = lo + 1;
+    const n = labels.length;
+    const X = (i) => f.pad.l + (n <= 1 ? 0 : (f.iw * i) / (n - 1));
+    const Y = (v) => f.pad.t + f.ih - ((v - lo) / (hi - lo)) * f.ih;
+    bands.forEach((b) => el("rect", { x: X(b.from), y: f.pad.t, width: Math.max(2, X(b.to) - X(b.from)), height: f.ih, fill: b.color, class: "band" }, f.svg));
+    axes(f, lo, hi, labels, opts);
+    thresholds.forEach((t) => { el("line", { x1: f.pad.l, x2: f.pad.l + f.iw, y1: Y(t.value), y2: Y(t.value), stroke: t.color, "stroke-dasharray": "5 4", class: "thr" }, f.svg); if (t.label) el("text", { x: f.pad.l + f.iw - 4, y: Y(t.value) - 5, "text-anchor": "end", class: "tick", fill: t.color }, f.svg).textContent = t.label; });
+    series.forEach((s) => {
+      let d = "", started = false;
+      s.values.forEach((v, i) => { if (v == null || !isFinite(v)) { started = false; return; } d += `${started ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; started = true; });
+      if (s.area && d) { const idx = s.values.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0); el("path", { d: `${d}L${X(idx[idx.length - 1])},${Y(lo)}L${X(idx[0])},${Y(lo)}Z`, fill: s.color, opacity: 0.14 }, f.svg); }
+      el("path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-dasharray": s.dash || "", "stroke-linejoin": "round", "stroke-linecap": "round" }, f.svg);
+    });
+    marks.forEach((m) => { el("line", { x1: X(m.index), x2: X(m.index), y1: f.pad.t, y2: f.pad.t + f.ih, stroke: m.color, "stroke-width": 1.5, "stroke-dasharray": "3 3" }, f.svg); if (m.label) el("text", { x: X(m.index) + 4, y: f.pad.t + 12, class: "tick", fill: m.color }, f.svg).textContent = m.label; });
+    return f.svg;
+  }
+  /** bars: [{label, value, color}] horizontal */
+  function hbars(host, bars, { width = 520, row = 26, labelW = 170, valueFmt = fmt } = {}) {
+    const height = bars.length * row + 6;
+    const f = frame(host, { width, height, pad: { l: labelW, r: 56, t: 4, b: 2 } });
+    const max = Math.max(...bars.map((b) => b.value), 1e-9);
+    bars.forEach((b, i) => {
+      const y = 4 + i * row;
+      el("text", { x: labelW - 8, y: y + row / 2 + 4, "text-anchor": "end", class: "tick lbl" }, f.svg).textContent = b.label.length > 26 ? b.label.slice(0, 25) + "…" : b.label;
+      el("rect", { x: labelW, y: y + 4, width: Math.max(2, (f.iw * b.value) / max), height: row - 10, rx: 3, fill: b.color }, f.svg);
+      el("text", { x: labelW + Math.max(2, (f.iw * b.value) / max) + 6, y: y + row / 2 + 4, class: "tick" }, f.svg).textContent = valueFmt(b.value);
+    });
+  }
+  return { line, hbars, fmt, el };
+})();
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+let samples = [];
+async function api(path, opts) { const r = await fetch(path, opts); const b = await r.json().catch(() => ({})); if (!r.ok) throw new Error(b.detail || "HTTP " + r.status); return b; }
+let FLOOR = 0;
+function color(v, max) { if (!v) return "#f1f2f6"; const t = Math.max(0, Math.min(1, (v - FLOOR) / Math.max(max - FLOOR, 1))); const l = 88 - t * 52; return `hsl(${245 - t * 95} 75% ${l}%)`; }
+function heat(h, max) {
+  let s = '<div class="heat"><span></span>' + Array.from({ length: 24 }, (_, i) => `<span style="text-align:center">${i % 3 ? "" : String(i).padStart(2, "0")}</span>`).join("");
+  h.forEach((row, d) => { s += `<span class="d">${DAYS[d]}</span>` + row.map((v, i) => `<span class="c" style="background:${color(v, max)}" title="${DAYS[d]} ${String(i).padStart(2, "0")}:00 — up to ${v} running">${v >= max * 0.7 && v ? v : ""}</span>`).join(""); });
+  return s + "</div>";
+}
+async function init() {
+  samples = await api("/api/samples");
+  samples.forEach((s, i) => { const b = document.createElement("button"); b.textContent = s.name; b.onclick = () => { pick(i); run(); }; $("#tabs").appendChild(b); });
+  pick(0); run();
+}
+function pick(i) { $("#src").value = samples[i].text; document.querySelectorAll("#tabs button").forEach((b, j) => b.classList.toggle("on", i === j)); }
+$("#go").onclick = run;
+async function run() {
+  $("#msg").textContent = "";
+  try { render(await api("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: $("#src").value }) })); }
+  catch (e) { $("#msg").textContent = e.message; }
+}
+function render(r) {
+  const p = r.plan, max = Math.max(p.peak_before, 1);
+  FLOOR = Math.max(0, Math.min(...r.heatmap.flat(), ...p.heatmap_after.flat()) - 1);
+  const high = r.findings.filter((f) => f.severity === "high").length;
+  $("#out").innerHTML = `
+  <section class="grid g4">
+    <div class="card stat"><div class="k">Jobs</div><div class="v">${r.jobs.length}</div><div class="h">${r.format} · ${r.jobs.reduce((a, j) => a + j.runs_per_week, 0).toLocaleString()} runs / week</div></div>
+    <div class="card stat"><div class="k">Peak concurrency</div><div class="v">${p.peak_before} <small>→</small> <span class="to">${p.peak_after}</span></div><div class="h">at ${r.peak.at} UTC · after re-timing</div></div>
+    <div class="card stat"><div class="k">Starts in one minute</div><div class="v">${p.max_starts_before} <small>→</small> <span class="to">${p.max_starts_after}</span></div><div class="h">thundering herd, before → after</div></div>
+    <div class="card stat"><div class="k">Findings</div><div class="v" style="color:${high ? "var(--rose)" : "var(--green)"}">${r.findings.length}</div><div class="h">${high} high · ${r.findings.length - high} medium</div></div>
+  </section>
+  <section class="grid g2">
+    <div class="card"><h2>Before — concurrency by hour</h2><p class="sub">Max jobs running in each hour of the week (UTC)</p>${heat(r.heatmap, max)}</div>
+    <div class="card"><h2>After CronSentinel re-timing</h2><p class="sub">${p.changes.length} of ${p.movable_jobs} movable jobs shifted within their hour</p>${heat(p.heatmap_after, max)}
+      <div class="scale">fewer ${[0, .33, .66, 1].map((t) => `<i style="background:${color(FLOOR + 1 + t * (max - FLOOR - 1), max)}"></i>`).join("")} more running</div></div>
+  </section>
+  <section class="card" style="margin-top:18px"><h2>A typical day, 5-minute resolution</h2><p class="sub">Peak concurrency across the week at each time of day</p><div id="day"></div>
+    <div class="legend"><span><i style="background:#e11d48"></i>before</span><span><i style="background:#4338ca"></i>after re-timing</span></div></section>
+  <section class="grid g2">
+    <div class="card"><h2>Findings</h2><p class="sub">Problems that page people at night</p>${r.findings.map((f) => `<div class="f"><span class="badge ${f.severity}">${f.kind}</span><b>${esc(f.job || "schedule")}</b><p>${esc(f.detail)}</p></div>`).join("") || '<p class="empty">No findings. 🎉</p>'}</div>
+    <div class="card"><h2>Suggested re-timing</h2><p class="sub">${esc(p.note)}</p><div class="table-wrap"><table><thead><tr><th>Job</th><th>Before</th><th></th><th>After</th></tr></thead><tbody>
+      ${p.changes.map((c) => `<tr><td>${esc(c.job)}</td><td><code>${esc(c.before)}</code></td><td class="arrow">→</td><td><code class="new">${esc(c.after)}</code></td></tr>`).join("") || '<tr><td colspan="4" class="empty">Nothing to move.</td></tr>'}
+    </tbody></table></div></div>
+  </section>
+  <section class="card" style="margin-top:18px"><h2>Jobs</h2><div class="table-wrap"><table><thead><tr><th>Name</th><th>Schedule</th><th>TZ</th><th>Duration</th><th>Runs / week</th><th>Next run (UTC)</th><th>Policy</th></tr></thead><tbody>
+    ${r.jobs.map((j) => `<tr><td>${esc(j.name)}${j.pinned ? " 📌" : ""}</td><td><code>${esc(j.schedule)}</code></td><td>${esc(j.tz)}</td><td>${j.duration_min} min</td><td>${j.runs_per_week}</td><td>${j.next_runs[0] ? j.next_runs[0].slice(5, 16).replace("T", " ") : "—"}</td><td>${esc(j.policy)}</td></tr>`).join("")}
+  </tbody></table></div></section>`;
+  const labels = r.day_profile.map((_, i) => `${String(Math.floor(i / 12)).padStart(2, "0")}:${String((i % 12) * 5).padStart(2, "0")}`);
+  Charts.line($("#day"), { labels, width: 1260, height: 230, xTicks: 12, series: [{ color: "#e11d48", values: r.day_profile, width: 1.6 }, { color: "#4338ca", values: p.day_profile_after, area: true, width: 2 }] });
+}
+init().catch((e) => { $("#msg").textContent = "API not reachable: " + e.message; });
+</script>
+</body>
+</html>

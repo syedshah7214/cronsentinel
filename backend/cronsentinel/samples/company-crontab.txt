@@ -1,0 +1,41 @@
+# Production batch host — illustrative crontab (sample data)
+SHELL=/bin/bash
+MAILTO=ops@example.com
+CRON_TZ=UTC
+
+# name=db-backup duration=40m pin
+0 0 * * * /opt/jobs/backup-postgres.sh
+# name=s3-sync duration=25m
+0 0 * * * /opt/jobs/sync-uploads-to-s3.sh
+# name=report-sales duration=15m
+0 0 * * * /opt/jobs/report.py --sales
+# name=report-inventory duration=12m
+0 0 * * * /opt/jobs/report.py --inventory
+# name=report-finance duration=20m
+0 0 * * * /opt/jobs/report.py --finance
+# name=log-rotate duration=5m
+0 0 * * * /usr/sbin/logrotate /etc/logrotate.conf
+# name=cache-warm duration=8m
+0 * * * * /opt/jobs/warm-cache.sh
+# name=search-reindex duration=18m
+0 * * * * /opt/jobs/reindex.sh
+# name=metrics-rollup duration=6m
+0 * * * * /opt/jobs/rollup-metrics.py
+# name=invoice-email duration=10m
+0 9 * * 1-5 /opt/jobs/send-invoices.py
+# name=newsletter duration=30m
+0 9 * * 1 /opt/jobs/newsletter.py
+# name=queue-drain duration=7m
+*/5 * * * * /opt/jobs/drain-queue.py
+# name=health-ping duration=1m
+* * * * * /opt/jobs/ping.sh
+# name=cert-check duration=2m
+30 6 * * * /opt/jobs/check-certs.sh
+# name=leap-report duration=3m
+0 0 30 2 * /opt/jobs/leap-report.sh
+# name=session-gc duration=4m
+0 */2 * * * /opt/jobs/session-gc.py
+# name=image-thumbs duration=9m
+0 */3 * * * /opt/jobs/thumbs.py
+# name=fraud-scan duration=22m
+*/20 * * * * /opt/jobs/fraud-scan.py

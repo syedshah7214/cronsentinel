@@ -1,0 +1,56 @@
+# Sample Kubernetes CronJobs (illustrative)
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-etl
+  annotations: { cronsentinel.io/duration: "50m" }
+spec:
+  schedule: "30 2 * * *"
+  timeZone: America/New_York
+  concurrencyPolicy: Forbid
+  jobTemplate: { spec: { template: { spec: { restartPolicy: OnFailure, containers: [{ name: etl, image: "ghcr.io/acme/etl:3.2.1" }] } } } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hourly-billing-sync
+  annotations: { cronsentinel.io/duration: "75m" }
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Allow
+  jobTemplate: { spec: { template: { spec: { restartPolicy: OnFailure, containers: [{ name: sync, image: "ghcr.io/acme/billing:1.9.0" }] } } } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: london-ledger-close
+  annotations: { cronsentinel.io/duration: "20m" }
+spec:
+  schedule: "15 1 * * *"
+  timeZone: Europe/London
+  jobTemplate: { spec: { template: { spec: { restartPolicy: OnFailure, containers: [{ name: close, image: "ghcr.io/acme/ledger:2.0.4" }] } } } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: es-snapshot, annotations: { cronsentinel.io/duration: "30m" } }
+spec: { schedule: "0 0 * * *", jobTemplate: { spec: { template: { spec: { restartPolicy: OnFailure, containers: [{ name: s, image: "ghcr.io/acme/es-tools:8.1" }] } } } } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: db-vacuum, annotations: { cronsentinel.io/duration: "25m" } }
+spec: { schedule: "0 0 * * *", jobTemplate: { spec: { template: { spec: { restartPolicy: OnFailure, containers: [{ name: v, image: "ghcr.io/acme/pg-tools:16.4" }] } } } } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: audit-export, annotations: { cronsentinel.io/duration: "15m" } }
+spec: { schedule: "0 0 * * *", jobTemplate: { spec: { template: { spec: { restartPolicy: OnFailure, containers: [{ name: a, image: "ghcr.io/acme/audit:1.2" }] } } } } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: cdn-purge, annotations: { cronsentinel.io/duration: "5m" } }
+spec: { schedule: "0 0 * * *", jobTemplate: { spec: { template: { spec: { restartPolicy: OnFailure, containers: [{ name: c, image: "ghcr.io/acme/cdn:0.4" }] } } } } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: ml-retrain, annotations: { cronsentinel.io/duration: "90m", cronsentinel.io/pin: "true" } }
+spec: { schedule: "0 3 * * 0", concurrencyPolicy: Forbid, jobTemplate: { spec: { template: { spec: { restartPolicy: OnFailure, containers: [{ name: m, image: "ghcr.io/acme/ml:5.0" }] } } } } }
